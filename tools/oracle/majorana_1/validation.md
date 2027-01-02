@@ -40,11 +40,12 @@ for `The capital of France is`.
 | Weight format | CPU CLI / HTTP | Auto | Strict Vulkan | Alignment | Status |
 | --- | --- | --- | --- | --- | --- |
 | BF16 | passed | passed | passed | 6/6 CPU (M4); 6/6 greedy, 5/6 numeric on the NVIDIA host | six-step CPU logits, greedy IDs, tokenizer fixtures, and CPU CLI/HTTP/SSE |
-| F32 | pending | pending | pending | pending | converter and runtime path present; the 104 GB export buys no new separation (see the ladder below) |
-| F16 | pending | pending | pending | pending | converter and runtime path present; the 52 GB export is the cheap near-zero-noise row |
-| Q8_0 | pending | pending | pending | pending | converter and runtime path present; would add the Q8_0 activation path on the 128 expert banks |
+| F32 | conversion only | conversion only | conversion only | not measured | the 104 GB export buys no new separation (see the ladder below) |
+| F16 | passed | passed | passed | **6/6 numeric on the NVIDIA host** | the near-zero-noise row: 52 GB export, max relative L2 0.000474, max KL 0.000000 |
+| Q8_0 | passed | passed | passed | 6/6 greedy, 3/6 numeric on the NVIDIA host | 27.8 GB export; the Q8_0 activation path over the 128 expert banks |
 | Q4_K mixed | passed | passed | passed | 3/6 each CPU and Vulkan (M4); 6/6 greedy, 2/6 numeric on the NVIDIA host | 17.6 GiB export, Q8_0 fallback for 1,152-wide expert down rows |
-| IQ4_NL | pending | pending | pending | pending | converter and runtime path present; 32-value blocks divide the 1,152-wide expert rows, so the export stays single-type |
+| IQ4_NL | passed | passed | passed | 6/6 greedy, 3/6 numeric on the NVIDIA host | 14.8 GB export, single type: the 32-value blocks divide the 1,152-wide expert rows |
+| JEV (single and grouped) | passed | passed | passed | labels and choice exact | "What color is the sky?" answers **Blue** with probability 1.0 (B = 3.9e-10) on CPU and on strict Vulkan |
 
 The existing Inkling 2 device path offloads the output projection. Attention,
 short convolution, loop controllers, routing, and expert layers execute on the
@@ -72,15 +73,15 @@ are identical to the CPU column there as well.
 
 ### The weight-format ladder
 
-The four pending rows are missing evidence, not support: the converter takes
-`--outtype f32`, `f16`, `bf16`, and `q8_0` directly, `q4_k` and `iq4_nl`
-through the pinned quantizer, and the runtime loads F32, F16, BF16, Q8_0,
-IQ4_NL, and Q4_K weights through the shared kernels. `check_export` reads
-the GGML type of every tensor it expects, so an export that lands in the
-wrong format is caught by the converter itself.
+The converter takes `--outtype f32`, `f16`, `bf16`, and `q8_0` directly,
+`q4_k` and `iq4_nl` through the pinned quantizer, and the runtime loads F32,
+F16, BF16, Q8_0, IQ4_NL, and Q4_K weights through the shared kernels.
+`check_export` reads the GGML type of every tensor it expects, so an export
+that lands in the wrong format is caught by the converter itself. The rows
+below are what each format would still have to show; the NVIDIA re-measurement
+closed F16, Q8_0 and IQ4_NL, and left F32 conversion-only on purpose.
 
-What each pending row would still have to show differs, and the price differs
-with it. The weight quantization noise and the observed residual sit in
+What each row shows differs, and the price differs with it. The weight quantization noise and the observed residual sit in
 different places: BF16 rounds every weight to eight significant bits, which
 is about 0.11% in relative L2, while the BF16 replay's worst step is 1.967%
 -- roughly eighteen times the weight noise. The residual of that row is
@@ -96,6 +97,17 @@ and it would place one step between the 4-bit K-quant and the dense rows.
 IQ4_NL is the cheapest of the four to close: its 32-value blocks divide the
 1,152-wide expert rows exactly, so unlike the Q4_K export it needs no Q8_0
 fallback and stays a single-type file.
+
+The three rows are closed on the NVIDIA shared-memory machine, and the ladder
+predicts their order: **F16 is the near-zero-noise row** -- 6/6 steps inside
+both tolerances, max relative L2 **0.000474**, max KL **0.000000** -- which is
+about forty-four times smaller than the BF16 row's 0.020846 and confirms that
+the BF16 residual is arithmetic, not weight storage. **Q8_0** lands between the
+4-bit K-quant and the dense rows (3/6 steps, max relative L2 0.029463), and
+**IQ4_NL** is the same size of residual as the mixed Q4_K row (3/6, max relative
+L2 0.034814) while staying a single-type file and costing 14.8 GB against the
+Q4_K row's 18.9 GB. All three agree with the reference on every greedy token,
+and the device rows are identical to their CPU rows, as the other formats' are.
 
 ## Six-step replay
 
@@ -175,7 +187,17 @@ F8_E4M3 48, U8 48); the converter's own `verify_checkpoint` accepted that
 receipt against the shard headers. The BF16 export through the pinned
 llama.cpp exporter produced 52,226,509,312 bytes and 704 tensors; the mixed
 Q4_K export, quantized by the pinned `llama-quantize` built from a Git checkout
-at the pinned commit, produced 18,880,210,432 bytes.
+at the pinned commit, produced 18,880,210,432 bytes. The three further formats
+came out of the same two paths: IQ4_NL 14,803,346,944 bytes (single type -- its
+32-value blocks divide the 1,152-wide expert rows exactly), Q8_0
+27,820,099,072 bytes, and F16 52,226,509,312 bytes -- the same size as BF16, as
+the ladder predicts.
+
+The shared Inkling 2 interface harness also ran with `--jev` on the BF16 file:
+the single score asks "What color is the sky?" with the choices Blue and Red,
+and the model answers **Blue** with probability 1.0 (Red 3.9e-10); the grouped
+score labels the same choice "Color" and picks A. CPU and strict Vulkan give
+the same labels, the same choice and the same probabilities.
 
 | Weights and device | Greedy matches | Within both tolerances | Max relative L2 | Max KL |
 | --- | ---: | ---: | ---: | ---: |
@@ -183,6 +205,12 @@ at the pinned commit, produced 18,880,210,432 bytes.
 | BF16 strict Vulkan | 6/6 | 5/6 | 0.020846 | 0.000557 |
 | Q4_K mixed CPU | 6/6 | 2/6 | 0.057166 | 0.004471 |
 | Q4_K mixed strict Vulkan | 6/6 | 2/6 | 0.057166 | 0.004471 |
+| IQ4_NL CPU | 6/6 | 3/6 | 0.034814 | 0.002292 |
+| IQ4_NL strict Vulkan | 6/6 | 3/6 | 0.034814 | 0.002292 |
+| Q8_0 CPU | 6/6 | 3/6 | 0.029463 | 0.002602 |
+| Q8_0 strict Vulkan | 6/6 | 3/6 | 0.029463 | 0.002602 |
+| F16 CPU | 6/6 | **6/6** | **0.000474** | **0.000000** |
+| F16 strict Vulkan | 6/6 | **6/6** | **0.000474** | **0.000000** |
 
 The reference is the pinned llama.cpp commit built with the CPU backend only, and
 the prompt IDs are the ones above. The greedy IDs agree with the Apple M4 row on
@@ -271,7 +299,6 @@ cargo test --locked --profile release-fast --lib \
 
 ## Outstanding evidence
 
-- Reduce the remaining Q4_K replay error and repeat both backends at the original limits.
-- Export an IQ4_NL GGUF and run the six-step reference-fed logit matrix: its 32-value blocks divide the 1,152-wide expert rows, so it is the cheapest of the pending formats and needs no Q8_0 fallback.
-- Export a Q8_0 GGUF for the activation path on the 128 expert banks, and an F16 GGUF for the near-zero-noise row. The F32 export buys no new separation and stays conversion-only.
-- Add real-weight JEV coverage for the Majorana chat template.
+- Reduce the remaining Q4_K replay error and repeat both backends at the original limits. The three formats closed on the NVIDIA host do not move that row: the mixed Q4_K row's residual (2/6 steps, max relative L2 0.057166) is larger than Q8_0's and IQ4_NL's, and the F16 row shows what the same loop costs without weight noise at all (0.000474).
+- The F32 export buys no new separation and stays conversion-only: the F16 row already reads the same rounded weights as the reference and lands at 0.000474, so an exact-weight export would move it by less than a thousandth of a percent.
+- The device path offloads the output projection only. A loop LM's device path is measured in [ACE-Music's record](../../ace_music/validation.md), and it does not transfer: on a host where the CPU loop is faster than the device, the loop stays on the CPU.
