@@ -136,7 +136,9 @@ pub fn build_prompt(
     compiled_jinja: Option<&crate::prompt::jinja::JinjaChatTemplate>,
 ) -> Result<(Vec<u32>, Vec<Vec<u8>>), String> {
     let minicpmo = crate::models::minicpmo::matches(source);
-    let enable_thinking = enable_thinking.or_else(|| minicpmo.then_some(false));
+    let molmoweb2 = crate::models::molmoweb2::is_model(source);
+    let mut molmoweb2_has_system = false;
+    let enable_thinking = enable_thinking.or_else(|| (minicpmo || molmoweb2).then_some(false));
     if minicpmo && messages.iter().any(|m| !m.images.is_empty()) {
         use crate::models::minicpmo::prompt::{build_chat_prompt, Turn};
         let turns = messages.iter().map(|m| Turn {
@@ -161,6 +163,67 @@ pub fn build_prompt(
             .flat_map(|m| m.images.iter().map(|image| image.bytes.clone()))
             .collect();
         return Ok((ids, images));
+    }
+    if molmoweb2 {
+        if !tools.is_empty() {
+            return Err(
+                "MolmoWeb2 uses a fixed browser action space; do not send tool definitions".into(),
+            );
+        }
+        validate_tools(tools, choice)?;
+        if messages
+            .iter()
+            .any(|message| message.role == "tool" || !message.calls.is_empty())
+        {
+            return Err(
+                "MolmoWeb2 keeps browser actions as raw <tool_call> assistant content; structured tool calls and tool messages are unsupported"
+                    .into(),
+            );
+        }
+        if messages
+            .iter()
+            .map(|message| message.images.len())
+            .sum::<usize>()
+            > 1
+        {
+            return Err("MolmoWeb2 supports at most one screenshot per request".into());
+        }
+        let last_user = messages.iter().rposition(|message| message.role == "user");
+        if messages
+            .iter()
+            .enumerate()
+            .any(|(index, message)| !message.images.is_empty() && Some(index) != last_user)
+        {
+            return Err("MolmoWeb2 accepts a screenshot only on the newest user turn".into());
+        }
+        let system_positions: Vec<_> = messages
+            .iter()
+            .enumerate()
+            .filter(|(_, message)| message.role == "system")
+            .collect();
+        if messages.iter().any(|message| message.role == "developer") {
+            return Err(
+                "MolmoWeb2 requires the fixed system prompt \"molmoweb\"; developer prompts are unsupported"
+                    .into(),
+            );
+        }
+        if system_positions.len() > 1
+            || system_positions
+                .first()
+                .is_some_and(|(index, _)| *index != 0)
+        {
+            return Err(
+                "MolmoWeb2 requires at most one fixed system prompt, and it must be the first message"
+                    .into(),
+            );
+        }
+        if let Some((_, system)) = system_positions.first() {
+            crate::models::molmoweb2::validate_system_prompt(&system.text)?;
+            if !system.images.is_empty() {
+                return Err("MolmoWeb2 system prompt cannot contain images".into());
+            }
+            molmoweb2_has_system = true;
+        }
     }
     if let Some(model) = template_text::for_arch(arch) {
         if !model.supports_media() && messages.iter().any(|m| !m.images.is_empty()) {
@@ -288,8 +351,16 @@ pub fn build_prompt(
         return Ok((ids, Vec::new()));
     }
     let unimerge = crate::models::unimerge::is_model(source);
+    if molmoweb2 {
+        crate::models::molmoweb2::validate_thinking(
+            source,
+            jinja.file.as_deref(),
+            enable_thinking,
+        )?;
+    }
+    let template_chat = unimerge || molmoweb2;
     let model_jinja;
-    let jinja = if arch == "lfm3" || unimerge {
+    let jinja = if arch == "lfm3" || template_chat {
         model_jinja = crate::prompt::jinja::Options {
             jinja: true,
             file: jinja.file.clone(),
@@ -314,7 +385,7 @@ pub fn build_prompt(
             .iter()
             .any(|m| !m.calls.is_empty() || m.role == "tool")
     };
-    if arch == "mage_vl" || (unimerge && (!tools.is_empty() || tool_history())) {
+    if arch == "mage_vl" || (template_chat && (!tools.is_empty() || tool_history())) {
         validate_tools(tools, choice)?;
         if messages.is_empty() {
             return Err("No messages provided".into());
@@ -396,17 +467,21 @@ pub fn build_prompt(
         let owned;
         let template = if let Some(t) = compiled_jinja {
             t
-        } else if unimerge {
+        } else if template_chat {
             owned = jinja
                 .resolve(&|k| source.metadata(k).cloned())?
-                .ok_or("missing UniMerge chat template")?;
+                .ok_or(if unimerge {
+                    "missing UniMerge chat template"
+                } else {
+                    "missing chat template"
+                })?;
             &owned
         } else {
             owned = crate::prompt::jinja::template_from_source(&|k| source.metadata(k).cloned())
                 .ok_or("missing Mage-VL chat template")??;
             &owned
         };
-        if unimerge {
+        if template_chat {
             let mut context =
                 json!({"messages": turns, "tools": tools, "add_generation_prompt": true});
             if let Some(thinking) = enable_thinking {
@@ -597,7 +672,7 @@ pub fn build_prompt(
     let template_handles_images = matches!(
         arch,
         crate::models::edgeinstant::ARCH | crate::models::sensenova_loop::ARCH
-    ) || unimerge
+    ) || template_chat
         || wall_brain
         || (crate::models::sophon_realtime::is_thinker(source) && !tool_history());
     if tools.is_empty() && (!has_images || template_handles_images) {
@@ -605,9 +680,15 @@ pub fn build_prompt(
             .iter()
             .flat_map(|m| m.images.iter().map(|i| i.bytes.clone()))
             .collect();
-        let messages: Vec<crate::prompt::jinja::ChatMessage> = messages
-            .iter()
-            .map(|m| {
+        let mut chat_messages = Vec::with_capacity(messages.len() + usize::from(molmoweb2));
+        if molmoweb2 && !molmoweb2_has_system {
+            chat_messages.push(crate::prompt::jinja::ChatMessage::text(
+                "system",
+                crate::models::molmoweb2::SYSTEM_PROMPT,
+            ));
+        }
+        for m in messages {
+            let message = {
                 let content = if m.images.is_empty() {
                     serde_json::Value::String(m.text.clone())
                 } else {
@@ -630,16 +711,17 @@ pub fn build_prompt(
                     }
                     Value::Array(parts)
                 };
-                Ok(crate::prompt::jinja::ChatMessage {
+                crate::prompt::jinja::ChatMessage {
                     role: m.role.clone(),
                     content,
-                })
-            })
-            .collect::<Result<_, String>>()?;
+                }
+            };
+            chat_messages.push(message);
+        }
         let ids = crate::prompt::jinja::conversation_tokens_with(
             tokenizer,
             compiled_jinja,
-            &messages,
+            &chat_messages,
             true,
             enable_thinking,
         )?;
@@ -655,7 +737,7 @@ pub fn build_prompt(
                 tokenizer,
                 jinja,
                 &|k| source.metadata(k).cloned(),
-                &messages,
+                &chat_messages,
                 true,
                 enable_thinking,
             )?
@@ -1145,6 +1227,17 @@ pub struct OutputParser {
 
 impl OutputParser {
     pub fn new(arch: &str, tools: &[Tool], choice: &ToolChoice) -> Self {
+        Self::new_with_raw_markup(arch, tools, choice, false)
+    }
+
+    /// MolmoWeb2 emits its fixed browser action as a JSON `<tool_call>` in
+    /// ordinary assistant content; no tool declaration is sent in the request.
+    pub fn new_with_raw_markup(
+        arch: &str,
+        tools: &[Tool],
+        choice: &ToolChoice,
+        raw_markup: bool,
+    ) -> Self {
         let ocr = arch == crate::models::unlimited_ocr::MODEL_TYPE;
         let model = template_text::for_arch(arch);
         // Inkling 2 spells a tool call out with its own markers, so the
@@ -1178,7 +1271,7 @@ impl OutputParser {
             Err(error) => (None, Some(error)),
         };
         Self {
-            plain_text: ocr,
+            plain_text: ocr || raw_markup,
             structured_calls,
             open,
             close,
@@ -1750,6 +1843,175 @@ mod tests {
     }
 
     #[test]
+    fn molmoweb2_defaults_to_the_official_system_and_no_thinking() {
+        let source = qwen35_source("MolmoWeb2-2B");
+        let template = crate::prompt::jinja::JinjaChatTemplate::compile(
+            "{% for m in messages %}{{ m.role }}:{{ m.content }}|{% endfor %}\
+             {% if enable_thinking is defined and enable_thinking is false %}NO{% else %}YES{% endif %}",
+            "MolmoWeb2",
+        )
+        .unwrap();
+        let (ids, _) = build_prompt(
+            &source,
+            &tokenizer(),
+            "qwen35",
+            &user_message(),
+            &[],
+            &ToolChoice::Auto,
+            None,
+            &Default::default(),
+            Some(&template),
+        )
+        .unwrap();
+        let decoded = tokenizer().decode(&ids, true);
+        assert!(decoded.contains("system:molmoweb|"), "{decoded}");
+        assert!(decoded.ends_with("NO"), "{decoded}");
+    }
+
+    #[test]
+    fn molmoweb2_rejects_fixed_template_thinking_and_extra_contracts() {
+        let source = qwen35_source("MolmoWeb2-2B");
+        let fixed = crate::prompt::jinja::JinjaChatTemplate::compile(
+            "{% for m in messages %}{{ m.role }}:{{ m.content }}|{% endfor %}",
+            "MolmoWeb2 fixed",
+        )
+        .unwrap();
+        assert!(build_prompt(
+            &source,
+            &tokenizer(),
+            "qwen35",
+            &user_message(),
+            &[],
+            &ToolChoice::Auto,
+            Some(true),
+            &Default::default(),
+            Some(&fixed),
+        )
+        .unwrap_err()
+        .contains("enable_thinking=false"));
+        assert!(build_prompt(
+            &source,
+            &tokenizer(),
+            "qwen35",
+            &user_message(),
+            &tools(),
+            &ToolChoice::Auto,
+            None,
+            &Default::default(),
+            Some(&fixed),
+        )
+        .unwrap_err()
+        .contains("fixed browser action space"));
+        let mut messages = user_message();
+        messages[0]
+            .images
+            .push(super::super::image_input::ImageRef::new(vec![1], "one"));
+        messages[0]
+            .images
+            .push(super::super::image_input::ImageRef::new(vec![2], "two"));
+        assert!(build_prompt(
+            &source,
+            &tokenizer(),
+            "qwen35",
+            &messages,
+            &[],
+            &ToolChoice::Auto,
+            None,
+            &Default::default(),
+            Some(&fixed),
+        )
+        .unwrap_err()
+        .contains("one screenshot"));
+        let mut history = user_message();
+        history[0]
+            .images
+            .push(super::super::image_input::ImageRef::new(vec![1], "old"));
+        history.push(Message {
+            role: "user".into(),
+            text: "next step".into(),
+            calls: vec![],
+            call_id: None,
+            images: vec![],
+        });
+        assert!(build_prompt(
+            &source,
+            &tokenizer(),
+            "qwen35",
+            &history,
+            &[],
+            &ToolChoice::Auto,
+            None,
+            &Default::default(),
+            Some(&fixed),
+        )
+        .unwrap_err()
+        .contains("newest user turn"));
+    }
+
+    #[test]
+    fn molmoweb2_accepts_only_the_fixed_first_system_prompt() {
+        let source = qwen35_source("MolmoWeb2-2B");
+        let fixed = crate::prompt::jinja::JinjaChatTemplate::compile(
+            "{% for m in messages %}{{ m.role }}:{{ m.content }}|{% endfor %}",
+            "MolmoWeb2 fixed",
+        )
+        .unwrap();
+        let mut messages = vec![Message {
+            role: "system".into(),
+            text: "molmoweb".into(),
+            calls: vec![],
+            call_id: None,
+            images: vec![],
+        }];
+        messages.extend(user_message());
+        let (ids, _) = build_prompt(
+            &source,
+            &tokenizer(),
+            "qwen35",
+            &messages,
+            &[],
+            &ToolChoice::Auto,
+            None,
+            &Default::default(),
+            Some(&fixed),
+        )
+        .unwrap();
+        assert!(tokenizer()
+            .decode(&ids, true)
+            .starts_with("system:molmoweb|"));
+
+        messages[0].text = "custom".into();
+        assert!(build_prompt(
+            &source,
+            &tokenizer(),
+            "qwen35",
+            &messages,
+            &[],
+            &ToolChoice::Auto,
+            None,
+            &Default::default(),
+            Some(&fixed),
+        )
+        .unwrap_err()
+        .contains("fixed system prompt"));
+
+        messages[0].role = "developer".into();
+        assert!(build_prompt(
+            &source,
+            &tokenizer(),
+            "qwen35",
+            &messages,
+            &[],
+            &ToolChoice::Auto,
+            None,
+            &Default::default(),
+            Some(&fixed),
+        )
+        .unwrap_err()
+        .contains("developer prompts"));
+    }
+
+    #[test]
     fn unimerge_detects_an_open_think_block_in_the_rendered_prompt() {
         let tokenizer = thinking_tokenizer();
         let starts = |name: &str, ids: &[u32]| {
@@ -2139,6 +2401,23 @@ mod tests {
             assert_eq!(calls[0].name, "lookup");
             assert_eq!(calls[0].arguments, json!({"city": "杭州"}));
         }
+    }
+
+    #[test]
+    fn molmoweb2_keeps_fixed_tool_markup_in_assistant_content() {
+        let raw = "<tool_call>\n{\"name\":\"computer_use\",\"arguments\":{\"action\":\"wait\"}}\n</tool_call>";
+        let mut parser = OutputParser::new_with_raw_markup("qwen35", &[], &ToolChoice::Auto, true);
+        let mut text = String::new();
+        for chunk in raw.as_bytes().chunks(5) {
+            for delta in parser.push(std::str::from_utf8(chunk).unwrap()).unwrap() {
+                if let Delta::Text(chunk) = delta {
+                    text.push_str(&chunk);
+                }
+            }
+        }
+        parser.finish().unwrap();
+        assert_eq!(text, raw);
+        assert!(parser.calls().is_empty());
     }
 
     #[test]

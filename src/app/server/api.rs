@@ -960,7 +960,16 @@ fn generate(
     if cancelled() {
         return Err("Client disconnected".into());
     }
-    let mut parser = tools::OutputParser::new(arch, &request.tools, &request.choice);
+    let raw_tool_markup = state
+        .model
+        .text_backend()
+        .is_some_and(|text| crate::models::molmoweb2::is_model(text.source.as_ref()));
+    let mut parser = tools::OutputParser::new_with_raw_markup(
+        arch,
+        &request.tools,
+        &request.choice,
+        raw_tool_markup,
+    );
     let mut stop = stop::StopFilter::new(request.stop.clone());
     // Strip a leading reasoning block first: a stop sequence inside the block
     // must not cut generation short, and the parser should never see it.

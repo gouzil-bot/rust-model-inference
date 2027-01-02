@@ -58,6 +58,7 @@ pub mod mellum;
 pub mod minicpm5_moe;
 pub mod minicpmo;
 pub mod minicpmv;
+pub mod molmoweb2;
 pub mod motubrain2;
 pub(crate) mod muse_glimmer;
 pub mod nemotron_h;

@@ -1,0 +1,216 @@
+{
+  "schema": 1,
+  "model": "MolmoWeb2-2B",
+  "date": "2027-01-02",
+  "host": {
+    "machine": "Apple M4",
+    "memory_bytes": 17179869184,
+    "os": "macOS 27.2.1 (26B131)",
+    "threads": 8
+  },
+  "settings": {
+    "compute_kv": "f32",
+    "context": 2048,
+    "temperature": 0,
+    "sampling": "greedy"
+  },
+  "fixtures": {
+    "red.png": {
+      "sha256": "c0fea7b3397b2dced72a548ca833b4e3a68cb62ca5de94ac1da1d55304d3e73e",
+      "image_tokens": 64
+    },
+    "browser.png": {
+      "sha256": "1e2e9b7be436cce388fb058fb1a19501aff8a5a3aa8df26794e18ef1757cfb74",
+      "image_tokens": 920
+    }
+  },
+  "runs": [
+    {
+      "format": "BF16",
+      "backend": "cpu",
+      "mode": "cli",
+      "image": "red.png",
+      "prompt_tokens": 91,
+      "generated_tokens": 16,
+      "vision_ms": 2391,
+      "prefill_ms": 16296.672,
+      "decode_ms": 3336.772,
+      "generation_ms": 19636.704
+    },
+    {
+      "format": "BF16",
+      "backend": "auto",
+      "mode": "cli",
+      "image": "red.png",
+      "prompt_tokens": 91,
+      "generated_tokens": 8,
+      "vision_ms": 1280,
+      "prefill_ms": 4943.750,
+      "decode_ms": 819.821,
+      "generation_ms": 5764.316
+    },
+    {
+      "format": "BF16",
+      "backend": "vulkan",
+      "mode": "cli",
+      "image": "red.png",
+      "prompt_tokens": 91,
+      "generated_tokens": 8,
+      "vision_ms": 1288,
+      "prefill_ms": 4949.355,
+      "decode_ms": 818.788,
+      "generation_ms": 5768.926
+    },
+    {
+      "format": "F16",
+      "backend": "cpu",
+      "mode": "cli",
+      "image": "red.png",
+      "prompt_tokens": 91,
+      "generated_tokens": 8,
+      "vision_ms": 1396,
+      "prefill_ms": 2277.235,
+      "decode_ms": 359.768,
+      "generation_ms": 2638.572
+    },
+    {
+      "format": "F16",
+      "backend": "auto",
+      "mode": "cli",
+      "image": "red.png",
+      "prompt_tokens": 91,
+      "generated_tokens": 8,
+      "vision_ms": 1401,
+      "prefill_ms": 5503.569,
+      "decode_ms": 897.296,
+      "generation_ms": 6401.986
+    },
+    {
+      "format": "F16",
+      "backend": "vulkan",
+      "mode": "cli",
+      "image": "red.png",
+      "prompt_tokens": 91,
+      "generated_tokens": 8,
+      "vision_ms": 1327,
+      "prefill_ms": 5591.765,
+      "decode_ms": 685.157,
+      "generation_ms": 6277.882
+    },
+    {
+      "format": "Q8_0",
+      "backend": "cpu",
+      "mode": "cli",
+      "image": "red.png",
+      "prompt_tokens": 91,
+      "generated_tokens": 16,
+      "vision_ms": 2185,
+      "prefill_ms": 2311.566,
+      "decode_ms": 479.221,
+      "generation_ms": 2793.781
+    },
+    {
+      "format": "Q8_0",
+      "backend": "auto",
+      "mode": "cli",
+      "image": "red.png",
+      "prompt_tokens": 91,
+      "generated_tokens": 16,
+      "vision_ms": 8817,
+      "prefill_ms": 1915.023,
+      "decode_ms": 777.871,
+      "generation_ms": 2694.573
+    },
+    {
+      "format": "Q8_0",
+      "backend": "vulkan",
+      "mode": "cli",
+      "image": "red.png",
+      "prompt_tokens": 91,
+      "generated_tokens": 16,
+      "vision_ms": 8704,
+      "prefill_ms": 1811.223,
+      "decode_ms": 778.050,
+      "generation_ms": 2591.051
+    },
+    {
+      "format": "Q4_K_M",
+      "backend": "cpu",
+      "mode": "cli",
+      "image": "red.png",
+      "prompt_tokens": 91,
+      "generated_tokens": 16,
+      "vision_ms": 1285,
+      "prefill_ms": 1089.039,
+      "decode_ms": 313.247,
+      "generation_ms": 1404.726
+    },
+    {
+      "format": "Q4_K_M",
+      "backend": "auto",
+      "mode": "cli",
+      "image": "red.png",
+      "prompt_tokens": 91,
+      "generated_tokens": 16,
+      "vision_ms": 1281,
+      "prefill_ms": 14640.874,
+      "decode_ms": 2029.146,
+      "generation_ms": 16671.976
+    },
+    {
+      "format": "Q4_K_M",
+      "backend": "vulkan",
+      "mode": "cli",
+      "image": "red.png",
+      "prompt_tokens": 91,
+      "generated_tokens": 16,
+      "vision_ms": 1281,
+      "prefill_ms": 14519.500,
+      "decode_ms": 2033.520,
+      "generation_ms": 16555.166
+    },
+    {
+      "format": "F32",
+      "backend": "cpu",
+      "mode": "cli",
+      "image": "red.png",
+      "prompt_tokens": 91,
+      "generated_tokens": 8,
+      "vision_ms": 2576,
+      "prefill_ms": 7300.756,
+      "decode_ms": 1723.914,
+      "generation_ms": 9026.553
+    }
+  ],
+  "browser_action": {
+    "rust_q8_cpu": {
+      "prompt_tokens": 958,
+      "generated_tokens": 64,
+      "vision_ms": 49753,
+      "prefill_ms": 8620.002,
+      "decode_ms": 2245.451,
+      "generation_ms": 10975.245
+    },
+    "rust_q4_k_m_cpu": {
+      "prompt_tokens": 958,
+      "generated_tokens": 64,
+      "vision_ms": 65588,
+      "prefill_ms": 11884.925,
+      "decode_ms": 1500.508,
+      "generation_ms": 13397.798
+    },
+    "llama_cpp_q8_cpu": {
+      "prompt_tokens": 958,
+      "generated_tokens": 64,
+      "prompt_tokens_per_sec": 92.7,
+      "generation_tokens_per_sec": 39.8,
+      "wall_seconds": 13.9
+    }
+  },
+  "notes": [
+    "Timings are single observations on the stated host, not throughput promises.",
+    "Rust timings exclude model loading; llama.cpp wall_seconds includes its CLI startup and image handling.",
+    "Auto and strict Vulkan decoder paths reported backend=Vulkan. The vision encoder remains a partial path for this multimodal model.",
+    "The browser image is the dominant cost in Rust Q8_0/Q4_K_M runs; the short red fixture exposes decoder differences more cleanly."
+  ]
+}

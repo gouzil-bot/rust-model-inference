@@ -2921,12 +2921,19 @@ fn build_text_from_source(
         .map(|path| Arc::from(open_or_exit(path, ComponentRole::Mmproj)));
     let mmproj = mmp.clone();
     let unimerge = crate::models::unimerge::is_model(source.as_ref());
+    let molmoweb2 = crate::models::molmoweb2::is_model(source.as_ref());
     if unimerge {
         crate::models::unimerge::validate_options(options, source.as_ref())?;
+    }
+    if molmoweb2 {
+        crate::models::molmoweb2::validate_options(options, source.as_ref())?;
     }
     if let Some(projector) = mmproj.as_deref() {
         // A CPU runtime construction error can otherwise become a 501 fallback.
         crate::models::unimerge::validate_components(source.as_ref(), projector)?;
+        if molmoweb2 {
+            crate::models::molmoweb2::validate_components(source.as_ref(), projector)?;
+        }
     }
     let audio_mmproj = options
         .audio_mmproj
@@ -3085,6 +3092,7 @@ fn build_text_from_source(
         jinja: options.jinja
             || media.is_some()
             || unimerge
+            || molmoweb2
             || template_text
             || minicpmo
             || matches!(arch.as_str(), "mage_vl" | "aion_instruct" | "hy_v3")

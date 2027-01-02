@@ -1224,8 +1224,9 @@ fn main() {
     let prompt = options.prompt.as_deref().unwrap_or_default();
     // UniMerge's default thinking policy differs between the 2B and larger releases.
     let unimerge = rust_model_inference::models::unimerge::is_model(source.as_ref());
+    let molmoweb2 = rust_model_inference::models::molmoweb2::is_model(source.as_ref());
     let jinja_options = rust_model_inference::prompt::jinja::Options {
-        jinja: options.jinja || sophon || unimerge,
+        jinja: options.jinja || sophon || unimerge || molmoweb2,
         file: options.chat_template_file.clone(),
     };
 
@@ -1246,6 +1247,21 @@ fn main() {
                 source.as_ref(),
                 vision.as_ref(),
             ));
+        }
+    }
+    if molmoweb2 {
+        app::run_or_exit(rust_model_inference::models::molmoweb2::validate_options(
+            &options,
+            source.as_ref(),
+        ));
+        if let Some(path) = explicit_mmproj {
+            let vision = open_or_exit(path, ComponentRole::Mmproj);
+            app::run_or_exit(
+                rust_model_inference::models::molmoweb2::validate_components(
+                    source.as_ref(),
+                    vision.as_ref(),
+                ),
+            );
         }
     }
     if sophon && options.audio.is_none() {
@@ -1773,7 +1789,12 @@ fn main() {
             // falls through to the hybrid trunk, which does not know
             // qwen3vl. Route those models to the text path instead.
             || (explicit_mmproj.is_some()
-                && !mmproj_without_media_uses_text_path(&arch, !prompt.is_empty())))
+                && !mmproj_without_media_uses_text_path(&arch, !prompt.is_empty()))
+            // MolmoWeb2's text-only prompt still carries the official fixed
+            // system turn and the checkpoint's own template. The generic
+            // Qwen3 text entry has no model-specific prompt contract, so use
+            // the same multimodal prompt path as image and HTTP requests.
+            || (molmoweb2 && !prompt.is_empty()))
     {
         app::run_or_exit(validate_interactive_mmproj(
             &arch,

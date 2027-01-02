@@ -42,6 +42,15 @@ pub(crate) fn capabilities(source: &dyn TensorSource) -> Capabilities {
             prompt_starts_thinking: Some(super::unimerge::prompt_starts_thinking),
         };
     }
+    if super::molmoweb2::is_model(source) {
+        return Capabilities {
+            video: None,
+            strict_native_mtp: false,
+            #[cfg(feature = "vulkan")]
+            tiled_q8_prefill: false,
+            prompt_starts_thinking: Some(super::molmoweb2::prompt_starts_thinking),
+        };
+    }
     Capabilities {
         video: None,
         strict_native_mtp: false,

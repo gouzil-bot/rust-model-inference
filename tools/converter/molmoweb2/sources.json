@@ -1,0 +1,528 @@
+{
+  "revision": "master",
+  "llama_cpp_commit": "b96806d96061049a5b574269b049bf6241d63d46",
+  "common": {
+    "tokenizer.json": {
+      "sha256": "06b9509352d2af50381ab2247e083b80d32d5c0aba91c272ca9ff729b6a0e523",
+      "size": 19989325
+    },
+    "processor_config.json": {
+      "sha256": "d89ef49ce9cd37fbf510158e13c1ef063d9286411c1ec9049932dbe0487143b1",
+      "size": 1191
+    }
+  },
+  "variants": {
+    "MolmoWeb2-27B": {
+      "repo": "allenai/molmoweb2_27B",
+      "revision": "e45515c300aecb7d70e73f93ab838215f18b6e5c",
+      "size": "27B",
+      "stage": "final",
+      "tie_word_embeddings": false,
+      "lm_head": true,
+      "thinking": "fixed_off",
+      "files": {
+        "chat_template.jinja": {
+          "size": 8498,
+          "sha256": "bfaa8af24f0068afaed5a09cc31925a7357466e64930996ee75edca1d156e445"
+        },
+        "config.json": {
+          "size": 3788,
+          "sha256": "15b5f2afcb751d800932ec78ebf46a8ee55828722915a5344ffe8d4e992acc6a"
+        },
+        "generation_config.json": {
+          "size": 229,
+          "sha256": "ffab31635527574c7993519ee354cb42753565cc09c135150ceaa70e42f882cc"
+        },
+        "model-00001-of-00002.safetensors": {
+          "size": 49825162944,
+          "sha256": "b951c801ce84f08b7cd44fcbb3102a7584fb87e5d88a708f666fdfeb0bbd5c22"
+        },
+        "model-00002-of-00002.safetensors": {
+          "size": 4888445136,
+          "sha256": "2f1569fcfb8583b3a0a801e2cc9121fb398e9f99d6f0372571820ea3eb1f780e"
+        },
+        "model.safetensors.index.json": {
+          "size": 115857,
+          "sha256": "b1e6939b053d8d760b1fb0e11211faab25d5d5d91de0c96c7f5d4a70217b9e8b"
+        },
+        "preprocessor_config.json": {
+          "size": 443,
+          "sha256": "3a159dfec9978a186a72ba085e0ad6a050f3968d8b364218d7bd13f5c89381f2"
+        },
+        "tokenizer_config.json": {
+          "size": 1192,
+          "sha256": "4a5bac6704ca726f9a48fe654a01eb5ea4d01d9d498aaf23035c74fa2a4f240a"
+        }
+      },
+      "readme": {
+        "sha256": "6ad33891ac5c3151713034386e864aa3548886e34398f9c7d3608dfec908bfde"
+      }
+    },
+    "MolmoWeb2-27B-stage1": {
+      "repo": "allenai/molmoweb2_27B_stage1",
+      "revision": "3549416192686556e6a02808c25ce13096b86f48",
+      "size": "27B",
+      "stage": "stage1",
+      "tie_word_embeddings": false,
+      "lm_head": true,
+      "thinking": "fixed_off",
+      "files": {
+        "chat_template.jinja": {
+          "size": 8498,
+          "sha256": "bfaa8af24f0068afaed5a09cc31925a7357466e64930996ee75edca1d156e445"
+        },
+        "config.json": {
+          "size": 3809,
+          "sha256": "1d8074c3e5fa15834ec5214ab3d5987765156878eae7bc6fa86badbfc852d632"
+        },
+        "generation_config.json": {
+          "size": 199,
+          "sha256": "1cfc43a574ba809113a3e1bf8f409617fe19906a473790c1023e9c7765fa3022"
+        },
+        "model-00001-of-00002.safetensors": {
+          "size": 49825162976,
+          "sha256": "bcdeab20ad0fcd3ddca5b426b918e9dae389569ed4f00f3c3a7008ceefcd13e6"
+        },
+        "model-00002-of-00002.safetensors": {
+          "size": 4888445168,
+          "sha256": "e257bd3c89f6605aa0540188ded36c8fe105ac542a7bddb53c34ff133a734000"
+        },
+        "model.safetensors.index.json": {
+          "size": 111110,
+          "sha256": "0424520f63f04816eee4d229a4487dc9744866ceb46513e591dd987e401b1663"
+        },
+        "preprocessor_config.json": {
+          "size": 390,
+          "sha256": "27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516"
+        },
+        "tokenizer_config.json": {
+          "size": 1191,
+          "sha256": "1ec445f87ae14b966ca02c851bfc81a05979f05533ce5441be27915d49bb9cd9"
+        },
+        "video_preprocessor_config.json": {
+          "size": 385,
+          "sha256": "7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13"
+        }
+      },
+      "readme": {
+        "sha256": "076165b59ea9a1a3e6e609a327c35bd2c7d04d8e0aa4197bd8225087193cc748"
+      }
+    },
+    "MolmoWeb2-27B-stage2": {
+      "repo": "allenai/molmoweb2_27B_stage2",
+      "revision": "223fbdfb1297f064e7f5d0d26f5b54d3b93c01b1",
+      "size": "27B",
+      "stage": "stage2",
+      "tie_word_embeddings": false,
+      "lm_head": true,
+      "thinking": "fixed_off",
+      "files": {
+        "chat_template.jinja": {
+          "size": 8498,
+          "sha256": "bfaa8af24f0068afaed5a09cc31925a7357466e64930996ee75edca1d156e445"
+        },
+        "config.json": {
+          "size": 3809,
+          "sha256": "1d8074c3e5fa15834ec5214ab3d5987765156878eae7bc6fa86badbfc852d632"
+        },
+        "generation_config.json": {
+          "size": 199,
+          "sha256": "1cfc43a574ba809113a3e1bf8f409617fe19906a473790c1023e9c7765fa3022"
+        },
+        "model-00001-of-00002.safetensors": {
+          "size": 49825162976,
+          "sha256": "98e1d24670a1432e314631ec0ac5c18c07c0aae46308912cc5c16e980e2975cb"
+        },
+        "model-00002-of-00002.safetensors": {
+          "size": 4888445168,
+          "sha256": "8dbebecd8b261368cf7bc5932cb37778367a537063d28d8ee91628de44a27fb9"
+        },
+        "model.safetensors.index.json": {
+          "size": 111106,
+          "sha256": "54adabdb313601233d9cbdd43a5f6ed8594f94bb95ad50459bdfe23fae901428"
+        },
+        "preprocessor_config.json": {
+          "size": 443,
+          "sha256": "3a159dfec9978a186a72ba085e0ad6a050f3968d8b364218d7bd13f5c89381f2"
+        },
+        "tokenizer_config.json": {
+          "size": 1191,
+          "sha256": "1ec445f87ae14b966ca02c851bfc81a05979f05533ce5441be27915d49bb9cd9"
+        }
+      },
+      "readme": {
+        "sha256": "d40cb8619d8baf19f7beb6eceb91d2967696e21588093dab0040b28c7eb23fe1"
+      }
+    },
+    "MolmoWeb2-2B": {
+      "repo": "allenai/molmoweb2_2B",
+      "revision": "c19d24b076461bddde930554018680377fbc9284",
+      "size": "2B",
+      "stage": "final",
+      "tie_word_embeddings": true,
+      "lm_head": false,
+      "thinking": "fixed_off",
+      "files": {
+        "chat_template.jinja": {
+          "size": 8498,
+          "sha256": "bfaa8af24f0068afaed5a09cc31925a7357466e64930996ee75edca1d156e445"
+        },
+        "config.json": {
+          "size": 2721,
+          "sha256": "c685694d4f720130b962487a682a0a49f3308011c0f6f2844e4816408acbf5cc"
+        },
+        "generation_config.json": {
+          "size": 163,
+          "sha256": "792e5ff066684acf7946dc283b3683d684b7a149babf655b87fd6be7ec2b9a03"
+        },
+        "model.safetensors": {
+          "size": 4426558832,
+          "sha256": "f100dc14dcebb90d9a6745df1aae19fa4f9c0dc41b4d4dbb47dc77b7c9c9cb3f"
+        },
+        "preprocessor_config.json": {
+          "size": 390,
+          "sha256": "27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516"
+        },
+        "tokenizer_config.json": {
+          "size": 1191,
+          "sha256": "1ec445f87ae14b966ca02c851bfc81a05979f05533ce5441be27915d49bb9cd9"
+        },
+        "video_preprocessor_config.json": {
+          "size": 385,
+          "sha256": "7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13"
+        }
+      },
+      "readme": {
+        "sha256": "802bd5c79541d48265814f9fc715852c616ca338bb782c2383c69bfa6f33ec6a"
+      }
+    },
+    "MolmoWeb2-2B-stage1": {
+      "repo": "allenai/molmoweb2_2B_stage1",
+      "revision": "fcda0b9d61152d14356a4cb43184dedc2ffd1b20",
+      "size": "2B",
+      "stage": "stage1",
+      "tie_word_embeddings": true,
+      "lm_head": true,
+      "thinking": "fixed_off",
+      "files": {
+        "chat_template.jinja": {
+          "size": 8498,
+          "sha256": "bfaa8af24f0068afaed5a09cc31925a7357466e64930996ee75edca1d156e445"
+        },
+        "config.json": {
+          "size": 2721,
+          "sha256": "c685694d4f720130b962487a682a0a49f3308011c0f6f2844e4816408acbf5cc"
+        },
+        "generation_config.json": {
+          "size": 163,
+          "sha256": "792e5ff066684acf7946dc283b3683d684b7a149babf655b87fd6be7ec2b9a03"
+        },
+        "model.safetensors": {
+          "size": 5443677680,
+          "sha256": "a4d27f0cf54b78ee66d642dd21b39f81f7aed2b8b3367cb51cbadfdb15dd679a"
+        },
+        "preprocessor_config.json": {
+          "size": 390,
+          "sha256": "27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516"
+        },
+        "tokenizer_config.json": {
+          "size": 1191,
+          "sha256": "1ec445f87ae14b966ca02c851bfc81a05979f05533ce5441be27915d49bb9cd9"
+        },
+        "video_preprocessor_config.json": {
+          "size": 385,
+          "sha256": "7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13"
+        }
+      },
+      "readme": {
+        "sha256": "dc1fe3b32e7c29c554404f6287f1ed02e51c3e413d05cf0af55c859513f54a42"
+      }
+    },
+    "MolmoWeb2-2B-stage2": {
+      "repo": "allenai/molmoweb2_2B_stage2",
+      "revision": "1f244a480a8a7e603b262467d7e39ea88889b1ac",
+      "size": "2B",
+      "stage": "stage2",
+      "tie_word_embeddings": true,
+      "lm_head": true,
+      "thinking": "fixed_off",
+      "files": {
+        "chat_template.jinja": {
+          "size": 8498,
+          "sha256": "bfaa8af24f0068afaed5a09cc31925a7357466e64930996ee75edca1d156e445"
+        },
+        "config.json": {
+          "size": 2721,
+          "sha256": "c685694d4f720130b962487a682a0a49f3308011c0f6f2844e4816408acbf5cc"
+        },
+        "generation_config.json": {
+          "size": 163,
+          "sha256": "792e5ff066684acf7946dc283b3683d684b7a149babf655b87fd6be7ec2b9a03"
+        },
+        "model.safetensors": {
+          "size": 5443677680,
+          "sha256": "53e6c98f6cfc89af4f63aca2758781b572b778f1f57296ee9d8ba50346766c36"
+        },
+        "preprocessor_config.json": {
+          "size": 390,
+          "sha256": "27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516"
+        },
+        "tokenizer_config.json": {
+          "size": 1191,
+          "sha256": "1ec445f87ae14b966ca02c851bfc81a05979f05533ce5441be27915d49bb9cd9"
+        },
+        "video_preprocessor_config.json": {
+          "size": 385,
+          "sha256": "7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13"
+        }
+      },
+      "readme": {
+        "sha256": "ca123cfb45ca538a644f17d5309a06ef16284cee9d2becfa29c16c31ffb2c4ff"
+      }
+    },
+    "MolmoWeb2-4B": {
+      "repo": "allenai/molmoweb2_4B",
+      "revision": "c0df340798a3ba62a2b4495c6d04d93993d12578",
+      "size": "4B",
+      "stage": "final",
+      "tie_word_embeddings": true,
+      "lm_head": false,
+      "thinking": "fixed_off",
+      "files": {
+        "chat_template.jinja": {
+          "size": 8498,
+          "sha256": "bfaa8af24f0068afaed5a09cc31925a7357466e64930996ee75edca1d156e445"
+        },
+        "config.json": {
+          "size": 2926,
+          "sha256": "6d434c0ed95b39acd7f4aa9fc87b0b4895018ce46c4b19ca933743ac4c0ca595"
+        },
+        "generation_config.json": {
+          "size": 163,
+          "sha256": "792e5ff066684acf7946dc283b3683d684b7a149babf655b87fd6be7ec2b9a03"
+        },
+        "model.safetensors": {
+          "size": 9078620504,
+          "sha256": "93341cd899a3dcd47ccb3dcc1344bfcb78bc5f9bb7f1e710b9d3304c331d6a45"
+        },
+        "preprocessor_config.json": {
+          "size": 390,
+          "sha256": "27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516"
+        },
+        "tokenizer_config.json": {
+          "size": 1191,
+          "sha256": "1ec445f87ae14b966ca02c851bfc81a05979f05533ce5441be27915d49bb9cd9"
+        },
+        "video_preprocessor_config.json": {
+          "size": 385,
+          "sha256": "7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13"
+        }
+      },
+      "readme": {
+        "sha256": "8b07e837b24914b7480e0f3d557a36151aa3db3e24421dbfb5bf46d98b86bfae"
+      }
+    },
+    "MolmoWeb2-4B-stage1": {
+      "repo": "allenai/molmoweb2_4B_stage1",
+      "revision": "170bb7a891771d21bad0ddc1ed6d0f911a3c0526",
+      "size": "4B",
+      "stage": "stage1",
+      "tie_word_embeddings": true,
+      "lm_head": true,
+      "thinking": "template",
+      "files": {
+        "chat_template.jinja": {
+          "size": 7756,
+          "sha256": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715"
+        },
+        "config.json": {
+          "size": 2926,
+          "sha256": "6d434c0ed95b39acd7f4aa9fc87b0b4895018ce46c4b19ca933743ac4c0ca595"
+        },
+        "generation_config.json": {
+          "size": 163,
+          "sha256": "792e5ff066684acf7946dc283b3683d684b7a149babf655b87fd6be7ec2b9a03"
+        },
+        "model.safetensors": {
+          "size": 10350019328,
+          "sha256": "534273d98e26979bbe69833f916b03165428d5b9bfc381c8b8d244a7981ed00b"
+        },
+        "preprocessor_config.json": {
+          "size": 443,
+          "sha256": "3a159dfec9978a186a72ba085e0ad6a050f3968d8b364218d7bd13f5c89381f2"
+        },
+        "tokenizer_config.json": {
+          "size": 1191,
+          "sha256": "1ec445f87ae14b966ca02c851bfc81a05979f05533ce5441be27915d49bb9cd9"
+        }
+      },
+      "readme": {
+        "sha256": "99fb46dd76760c13200fe023c49594107fc9c3416ba022dad3635ff52946fe95"
+      }
+    },
+    "MolmoWeb2-4B-stage2": {
+      "repo": "allenai/molmoweb2_4B_stage2",
+      "revision": "006232be12606850d2441b35d3fc822fd87ee154",
+      "size": "4B",
+      "stage": "stage2",
+      "tie_word_embeddings": true,
+      "lm_head": true,
+      "thinking": "template",
+      "files": {
+        "chat_template.jinja": {
+          "size": 7756,
+          "sha256": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715"
+        },
+        "config.json": {
+          "size": 2926,
+          "sha256": "6d434c0ed95b39acd7f4aa9fc87b0b4895018ce46c4b19ca933743ac4c0ca595"
+        },
+        "generation_config.json": {
+          "size": 163,
+          "sha256": "792e5ff066684acf7946dc283b3683d684b7a149babf655b87fd6be7ec2b9a03"
+        },
+        "model.safetensors": {
+          "size": 10350019328,
+          "sha256": "21fcd69227b9ec4794fbd8ae2c15c5d977feea9995667e3c7e449691faf97f3c"
+        },
+        "preprocessor_config.json": {
+          "size": 443,
+          "sha256": "3a159dfec9978a186a72ba085e0ad6a050f3968d8b364218d7bd13f5c89381f2"
+        },
+        "tokenizer_config.json": {
+          "size": 1191,
+          "sha256": "1ec445f87ae14b966ca02c851bfc81a05979f05533ce5441be27915d49bb9cd9"
+        }
+      },
+      "readme": {
+        "sha256": "f3df7a6d7210bdff25557c2234a78590a631fbcc35a66248e7359b18a0d007bb"
+      }
+    },
+    "MolmoWeb2-9B": {
+      "repo": "allenai/molmoweb2_9B",
+      "revision": "b42f4b0a5392f3ed0c1fd295097fde1c712a905e",
+      "size": "9B",
+      "stage": "final",
+      "tie_word_embeddings": false,
+      "lm_head": true,
+      "thinking": "fixed_off",
+      "files": {
+        "chat_template.jinja": {
+          "size": 8498,
+          "sha256": "bfaa8af24f0068afaed5a09cc31925a7357466e64930996ee75edca1d156e445"
+        },
+        "config.json": {
+          "size": 2929,
+          "sha256": "16eb90702454092ae1868aa213bc6f12080321ac3cb0aadaa4eae8bc2986792b"
+        },
+        "generation_config.json": {
+          "size": 163,
+          "sha256": "792e5ff066684acf7946dc283b3683d684b7a149babf655b87fd6be7ec2b9a03"
+        },
+        "model.safetensors": {
+          "size": 18819722360,
+          "sha256": "7f3a84525b90f98bb6c3ceafc7f957225260cf5a4b53d36d75e1e856540363c3"
+        },
+        "preprocessor_config.json": {
+          "size": 390,
+          "sha256": "27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516"
+        },
+        "tokenizer_config.json": {
+          "size": 1191,
+          "sha256": "1ec445f87ae14b966ca02c851bfc81a05979f05533ce5441be27915d49bb9cd9"
+        },
+        "video_preprocessor_config.json": {
+          "size": 385,
+          "sha256": "7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13"
+        }
+      },
+      "readme": {
+        "sha256": "ea657d39a1688b3f317488c08837484ad8f4bfe5641d21e575e1f533193919cb"
+      }
+    },
+    "MolmoWeb2-9B-stage1": {
+      "repo": "allenai/molmoweb2_9B_stage1",
+      "revision": "2a4bea28a3734dde01c66abd674de21c88bc58c1",
+      "size": "9B",
+      "stage": "stage1",
+      "tie_word_embeddings": false,
+      "lm_head": true,
+      "thinking": "fixed_off",
+      "files": {
+        "chat_template.jinja": {
+          "size": 8498,
+          "sha256": "bfaa8af24f0068afaed5a09cc31925a7357466e64930996ee75edca1d156e445"
+        },
+        "config.json": {
+          "size": 2929,
+          "sha256": "16eb90702454092ae1868aa213bc6f12080321ac3cb0aadaa4eae8bc2986792b"
+        },
+        "generation_config.json": {
+          "size": 163,
+          "sha256": "792e5ff066684acf7946dc283b3683d684b7a149babf655b87fd6be7ec2b9a03"
+        },
+        "model.safetensors": {
+          "size": 18819722392,
+          "sha256": "634b7355d99110a76eefde505a1367b3f7293ab806c299984fef53c41534564d"
+        },
+        "preprocessor_config.json": {
+          "size": 390,
+          "sha256": "27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516"
+        },
+        "tokenizer_config.json": {
+          "size": 1191,
+          "sha256": "1ec445f87ae14b966ca02c851bfc81a05979f05533ce5441be27915d49bb9cd9"
+        },
+        "video_preprocessor_config.json": {
+          "size": 385,
+          "sha256": "7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13"
+        }
+      },
+      "readme": {
+        "sha256": "8c20d33eca6deca767038dc6e00296dc19e25cb1b4f521c38e06e9b562d23445"
+      }
+    },
+    "MolmoWeb2-9B-stage2": {
+      "repo": "allenai/molmoweb2_9B_stage2",
+      "revision": "b6c82ada80da04232fcdbb3bbca0e63ab2c3c468",
+      "size": "9B",
+      "stage": "stage2",
+      "tie_word_embeddings": false,
+      "lm_head": true,
+      "thinking": "fixed_off",
+      "files": {
+        "chat_template.jinja": {
+          "size": 8498,
+          "sha256": "bfaa8af24f0068afaed5a09cc31925a7357466e64930996ee75edca1d156e445"
+        },
+        "config.json": {
+          "size": 2929,
+          "sha256": "16eb90702454092ae1868aa213bc6f12080321ac3cb0aadaa4eae8bc2986792b"
+        },
+        "generation_config.json": {
+          "size": 163,
+          "sha256": "792e5ff066684acf7946dc283b3683d684b7a149babf655b87fd6be7ec2b9a03"
+        },
+        "model.safetensors": {
+          "size": 18819722392,
+          "sha256": "5ce7b7a6b55b3cfbac5d46a94e0309a2e29f927486ef0b6872ef9e2e3a7bf9d4"
+        },
+        "preprocessor_config.json": {
+          "size": 390,
+          "sha256": "27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516"
+        },
+        "tokenizer_config.json": {
+          "size": 1191,
+          "sha256": "1ec445f87ae14b966ca02c851bfc81a05979f05533ce5441be27915d49bb9cd9"
+        },
+        "video_preprocessor_config.json": {
+          "size": 385,
+          "sha256": "7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13"
+        }
+      },
+      "readme": {
+        "sha256": "15d32b7ceac4804ba523f97edb10a0d2e76dd07f289c43fb98921865a062f317"
+      }
+    }
+  }
+}

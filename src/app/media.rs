@@ -63,7 +63,8 @@ pub(crate) fn validate_vision_pair(
     {
         return crate::models::sensenova_loop::validate_components(decoder, projector);
     }
-    crate::models::unimerge::validate_components(decoder, projector)
+    crate::models::unimerge::validate_components(decoder, projector)?;
+    crate::models::molmoweb2::validate_components(decoder, projector)
 }
 
 pub fn validate_mmproj_capabilities(

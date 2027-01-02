@@ -1602,6 +1602,8 @@ pub(super) fn run_multimodal_with_video_ref(
         .metadata("general.architecture")
         .and_then(|v| v.to_string_val())
         .unwrap_or_default();
+    let molmoweb2 = crate::models::molmoweb2::is_model(llm_source);
+    let thinking = thinking.or_else(|| molmoweb2.then_some(false));
     validate_gemma4_temperature(arch, temperature)?;
     if arch == crate::models::sensenova_loop::ARCH && video_path.is_some() {
         return Err("SenseNova Loop multimodal generation does not support --video".into());
@@ -2061,10 +2063,17 @@ pub(super) fn run_multimodal_with_video_ref(
                     ]),
                     None => serde_json::Value::String(prompt.to_string()),
                 };
-                let messages = [crate::prompt::jinja::ChatMessage {
+                let mut messages = Vec::with_capacity(2);
+                if molmoweb2 {
+                    messages.push(crate::prompt::jinja::ChatMessage::text(
+                        "system",
+                        crate::models::molmoweb2::SYSTEM_PROMPT,
+                    ));
+                }
+                messages.push(crate::prompt::jinja::ChatMessage {
                     role: "user".into(),
                     content,
-                }];
+                });
                 crate::prompt::jinja::conversation_tokens_with(
                     &tokenizer,
                     template.as_ref(),
@@ -2089,6 +2098,20 @@ pub(super) fn run_multimodal_with_video_ref(
                     // No template to render: keep the hand-written ChatML
                     // prompt, with the same default the HTTP fallback uses.
                     let mut ids = Vec::new();
+                    if molmoweb2 {
+                        append_qwen_message_tokens(
+                            &mut ids,
+                            &tokenizer,
+                            "system",
+                            &tokenizer.encode(
+                                crate::models::molmoweb2::SYSTEM_PROMPT,
+                                EncodeOptions {
+                                    add_special: false,
+                                    parse_special: false,
+                                },
+                            ),
+                        )?;
+                    }
                     append_qwen_message_tokens(&mut ids, &tokenizer, "user", &content_tokens)?;
                     append_qwen_assistant_prefix(&mut ids, &tokenizer, thinking.unwrap_or(false))?;
                     ids
