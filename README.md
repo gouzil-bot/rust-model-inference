@@ -185,7 +185,7 @@ cargo run --release --bin rust-model-inference -- --model models/Qwen3-0.6B-Q8_0
 cargo run --release --bin micro-bench
 ```
 
-文本推理和 embedding 的 `--threads` 默认为 `min(available_parallelism, 8)`，可显式设置。KV cache 默认为 F16；固定对比时显式传入 `--kv-cache f16` 以匹配 llama.cpp 的 `-ctk f16 -ctv f16`。`--bench` 分别报告 prompt 处理（`BENCH: pp`）和 token 生成（`BENCH: tg`）的评估速率。公平 CPU 对比时，用 `llama-bench -ngl 0 -t 8` 运行 llama.cpp；`-ngl 99` 使用 Metal 后端，需单独报告。固定的、自包含的 llama.cpp 复现步骤见 [OPTIMIZATION.md](docs/develop/OPTIMIZATION.md#rust-与-llamacpp-固定机器对比2026-08-10)。
+文本推理和 embedding 的 `--threads` 默认为 `min(available_parallelism, 8)`，可显式设置。CLI 和 `RuntimeOptions` 的 KV cache 默认值都是 F32；固定对比时显式传入 `--kv-cache f16` 以匹配 llama.cpp 的 `-ctk f16 -ctv f16`。`--bench` 分别报告 prompt 处理（`BENCH: pp`）和 token 生成（`BENCH: tg`）的评估速率。公平 CPU 对比时，用 `llama-bench -ngl 0 -t 8` 运行 llama.cpp；`-ngl 99` 使用 Metal 后端，需单独报告。固定的、自包含的 llama.cpp 复现步骤见 [OPTIMIZATION.md](docs/develop/OPTIMIZATION.md#rust-与-llamacpp-固定机器对比2026-08-10)。
 
 在固定的 Apple Silicon 性能机器上，显式强制 Q8_0 NEON 验证：
 
@@ -201,7 +201,27 @@ FEAT_ASIMDHP，`fmlal` 要 FEAT_ASIMDFHM），它们问的是**硬件本身**（
 的 A53/A72）一进这条汇编就是 SIGILL。那两条汇编各自带 `#[target_feature]`，所以**这个
 crate 在 aarch64 上不需要任何 FP16 编译开关**就能编译。
 `rust_model_inference::cpu_has_fp16()` 回答「这台机器有没有半精度」，供下游选 KV 精度
-时参考——F16 没有半精度也能用，只是退回标量。
+时参考——F16 没有半精度也能用，只是退回标量。若目标是 KV 自动选型，优先用下面的
+`for_this_cpu()`：它还会核对实际编译的 F16 转换与点积路径。
+
+Rust 调用方若希望由 crate 按本机能力选型，可在构造选项时解析一次：
+
+```rust
+use rust_model_inference::app::text::RuntimeOptions;
+use rust_model_inference::KvFormat;
+
+let options = RuntimeOptions::from_model(source, pool, tokenizer)
+    .with_kv_format(KvFormat::for_this_cpu());
+```
+
+`KvFormat::for_this_cpu()` 不新增 `Auto` 枚举变体，返回值始终是具体的 `F16` 或 `F32`，
+因此既有穷举 `match` 和显式 `with_kv_format(KvFormat::F32 | KvFormat::F16)` 都保持原语义；
+默认值仍是 F32。它按**实际 KV 路径**选型：little-endian aarch64 需要 NEON 与当前构建
+所用 F16 点积的硬件加速（默认 `fmlal` 要 FHM，`ggml-f16-dot-parity` 的 `fmla .8h`
+要 ASIMDHP），x86_64 需要 F16C、AVX 转换路径及 AVX2+FMA 点积，其他目标（包括大端
+aarch64）保守选 F32。
+结果在进程内缓存，不要在逐 token / 逐层循环里调用。F16 的 KV 字节数是 F32 的一半；
+实际吞吐仍随模型、上下文长度、线程数与权重格式变化，应以本机基准为准。
 
 ### GPU 后端 (Vulkan)
 
@@ -274,7 +294,7 @@ VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/intel_icd.json vulkaninfo --summary
 | `--top-k N` / `--top-p P` | 模型默认值 | 限制候选数量或累计概率，取决于文本运行时的能力 |
 | `--threads` | `min(available_parallelism, 8)` | 计算线程数 |
 | `--prefill-batch-size` | `64` | prompt 分块大小；`1` 是顺序诊断基线 |
-| `--kv-cache` | `f16` | KV cache 类型：`f16` 或 `f32` |
+| `--kv-cache` | `f32` | KV cache 类型：`f16` 或 `f32` |
 | `--bench` | off | 打印 `BENCH: pp`（prompt）和 `BENCH: tg`（生成）评估速率 |
 | `--profile` | off | 打印逐层耗时分解 |
 | `--embedding` | off | 启用 embedding 模式 |

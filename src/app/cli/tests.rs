@@ -1922,6 +1922,15 @@ fn kv_cache_is_only_rejected_when_the_user_asked_for_it() {
     assert_eq!(options.kv_format, KvFormat::F32);
 }
 
+#[test]
+fn automatic_kv_format_is_concrete_and_the_default_stays_f32() {
+    assert_eq!(KvFormat::default(), KvFormat::F32);
+    assert!(matches!(
+        KvFormat::for_this_cpu(),
+        KvFormat::F32 | KvFormat::F16
+    ));
+}
+
 /// The flags each mode accepted before the flag table existed, written out
 /// here so the table is compared against the behaviour it replaced rather
 /// than against itself.

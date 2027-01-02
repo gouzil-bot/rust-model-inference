@@ -117,6 +117,107 @@ pub fn cpu_has_fp16() -> bool {
     caps().fp16
 }
 
+/// The instruction set family that determines which F16 KV path is compiled.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum KvCpuArchitecture {
+    Aarch64,
+    X86,
+    Other,
+}
+
+/// Hardware facts that affect the *actual* F16 KV cache path.
+///
+/// Half-precision support alone is not enough to make F16 KV the automatic
+/// choice:
+///
+/// * On aarch64, f16<->f32 conversion is part of the AArch64 baseline, while
+///   the F16 dot reduction needs FEAT_ASIMDHP (`ggml-f16-dot-parity`) or
+///   FEAT_ASIMDFHM (the default `fmlal` path).
+/// * On x86_64, F16C is the hardware half-precision conversion capability.
+///   The conversion kernels additionally need AVX (VEX encoding), and the F16
+///   dot kernels need AVX2 + FMA as well.
+///
+/// `KvFormat::for_this_cpu()` therefore chooses F16 only when both conversion
+/// and the compiled dot path are vectorized. Otherwise it keeps F32, avoiding
+/// a slower scalar F16 path. The fields are injectable so the selection table
+/// can be tested for every architecture on one host.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct KvFormatCapabilities {
+    pub architecture: KvCpuArchitecture,
+    /// The AArch64 NEON baseline is available.
+    pub neon: bool,
+    /// The accelerated F16 dot assembly is compiled for little-endian aarch64.
+    pub little_endian: bool,
+    /// FEAT_FP16 on aarch64; F16C on x86_64.
+    pub half_precision: bool,
+    /// FEAT_ASIMDHP: vector half-precision arithmetic.
+    pub vector_half_precision: bool,
+    /// FEAT_ASIMDFHM: half-to-f32 fused multiply-add (`fmlal`).
+    pub half_precision_fma: bool,
+    /// AVX: required by the VEX-encoded F16C conversion instructions.
+    pub avx: bool,
+    /// AVX2 + FMA: required by the x86_64 F16 dot kernels.
+    pub avx2_fma: bool,
+    /// The compiled crate uses `fmla .8h` instead of `fmlal`.
+    pub ggml_f16_dot_parity: bool,
+}
+
+impl KvFormatCapabilities {
+    pub(crate) fn select_kv_format(self) -> crate::core::scratchpad::KvFormat {
+        use crate::core::scratchpad::KvFormat;
+
+        let use_f16 = match self.architecture {
+            KvCpuArchitecture::Aarch64 => {
+                let dot_accelerated = if self.ggml_f16_dot_parity {
+                    self.vector_half_precision
+                } else {
+                    self.half_precision_fma
+                };
+                self.neon && self.little_endian && self.half_precision && dot_accelerated
+            }
+            KvCpuArchitecture::X86 => self.half_precision && self.avx && self.avx2_fma,
+            KvCpuArchitecture::Other => false,
+        };
+        if use_f16 {
+            KvFormat::F16
+        } else {
+            KvFormat::F32
+        }
+    }
+}
+
+fn current_kv_format_capabilities() -> KvFormatCapabilities {
+    let fp16 = caps();
+    let architecture = if cfg!(target_arch = "aarch64") {
+        KvCpuArchitecture::Aarch64
+    } else if cfg!(target_arch = "x86_64") {
+        KvCpuArchitecture::X86
+    } else {
+        KvCpuArchitecture::Other
+    };
+    KvFormatCapabilities {
+        architecture,
+        neon: architecture == KvCpuArchitecture::Aarch64,
+        little_endian: cfg!(target_endian = "little"),
+        half_precision: fp16.fp16,
+        vector_half_precision: fp16.simd,
+        half_precision_fma: fp16.fml,
+        avx: crate::ops::float::has_avx(),
+        avx2_fma: crate::ops::float::has_avx2_fma_hardware(),
+        ggml_f16_dot_parity: cfg!(feature = "ggml-f16-dot-parity"),
+    }
+}
+
+/// Resolve the CPU-specific KV format once per process.
+///
+/// This is called while constructing options, never from token or layer loops.
+/// The cached answer is always a concrete `F32` or `F16`, so the inference hot
+/// path does not probe hardware or re-run the policy.
+pub(crate) fn kv_format_for_this_cpu() -> crate::core::scratchpad::KvFormat {
+    static FORMAT: OnceLock<crate::core::scratchpad::KvFormat> = OnceLock::new();
+    *FORMAT.get_or_init(|| current_kv_format_capabilities().select_kv_format())
+}
+
 /// Can the vector half-precision arithmetic (`fmla .8h`) run here?
 #[cfg(target_arch = "aarch64")]
 pub(crate) fn has_fp16_simd() -> bool {
@@ -379,6 +480,124 @@ mod tests {
         assert!(!caps.fp16);
         assert!(caps.simd);
         assert!(!caps.fml);
+    }
+
+    fn kv_caps(architecture: KvCpuArchitecture) -> KvFormatCapabilities {
+        KvFormatCapabilities {
+            architecture,
+            neon: false,
+            little_endian: true,
+            half_precision: false,
+            vector_half_precision: false,
+            half_precision_fma: false,
+            avx: false,
+            avx2_fma: false,
+            ggml_f16_dot_parity: false,
+        }
+    }
+
+    #[test]
+    fn arm_selects_f16_only_with_half_precision_and_an_accelerated_dot_path() {
+        use crate::core::scratchpad::KvFormat;
+
+        let mut caps = kv_caps(KvCpuArchitecture::Aarch64);
+        caps.neon = true;
+        caps.half_precision = true;
+        caps.half_precision_fma = true;
+        assert_eq!(caps.select_kv_format(), KvFormat::F16);
+
+        caps.little_endian = false;
+        assert_eq!(caps.select_kv_format(), KvFormat::F32);
+
+        caps.little_endian = true;
+        caps.half_precision = false;
+        assert_eq!(caps.select_kv_format(), KvFormat::F32);
+
+        caps.half_precision = true;
+        caps.half_precision_fma = false;
+        assert_eq!(caps.select_kv_format(), KvFormat::F32);
+
+        caps.neon = false;
+        caps.half_precision_fma = true;
+        assert_eq!(caps.select_kv_format(), KvFormat::F32);
+    }
+
+    #[test]
+    fn arm_parity_build_selects_the_dot_path_it_actually_compiles() {
+        use crate::core::scratchpad::KvFormat;
+
+        let mut caps = kv_caps(KvCpuArchitecture::Aarch64);
+        caps.neon = true;
+        caps.half_precision = true;
+        caps.half_precision_fma = true;
+        caps.ggml_f16_dot_parity = true;
+        assert_eq!(
+            caps.select_kv_format(),
+            KvFormat::F32,
+            "the parity build uses fmla .8h, not the available fmlal"
+        );
+
+        caps.half_precision_fma = false;
+        caps.vector_half_precision = true;
+        assert_eq!(caps.select_kv_format(), KvFormat::F16);
+    }
+
+    #[test]
+    fn x86_selects_f16_only_when_conversion_and_dot_are_both_vectorized() {
+        use crate::core::scratchpad::KvFormat;
+
+        let mut caps = kv_caps(KvCpuArchitecture::X86);
+        caps.half_precision = true;
+        caps.avx = true;
+        caps.avx2_fma = true;
+        assert_eq!(caps.select_kv_format(), KvFormat::F16);
+
+        caps.avx = false;
+        assert_eq!(
+            caps.select_kv_format(),
+            KvFormat::F32,
+            "F16C conversion needs AVX"
+        );
+
+        caps.avx = true;
+        caps.avx2_fma = false;
+        assert_eq!(
+            caps.select_kv_format(),
+            KvFormat::F32,
+            "the F16 dot needs AVX2 + FMA"
+        );
+
+        caps.avx2_fma = true;
+        caps.half_precision = false;
+        assert_eq!(caps.select_kv_format(), KvFormat::F32);
+    }
+
+    #[test]
+    fn unknown_architectures_stay_on_f32_even_when_every_flag_is_set() {
+        use crate::core::scratchpad::KvFormat;
+
+        let caps = KvFormatCapabilities {
+            architecture: KvCpuArchitecture::Other,
+            neon: true,
+            little_endian: true,
+            half_precision: true,
+            vector_half_precision: true,
+            half_precision_fma: true,
+            avx: true,
+            avx2_fma: true,
+            ggml_f16_dot_parity: false,
+        };
+        assert_eq!(caps.select_kv_format(), KvFormat::F32);
+    }
+
+    #[test]
+    fn the_public_cpu_choice_is_always_concrete() {
+        use crate::core::scratchpad::KvFormat;
+
+        assert!(matches!(
+            kv_format_for_this_cpu(),
+            KvFormat::F32 | KvFormat::F16
+        ));
     }
 
     /// The gate has to stay a runtime gate.

@@ -117,6 +117,20 @@ pub enum KvFormat {
 }
 ```
 
+`KvFormat` 不增加 `Auto` 变体（那会破坏下游穷举 `match`）。需要按 CPU 选型的调用方
+在构造选项时使用 `KvFormat::for_this_cpu()`：
+
+```rust
+let options = RuntimeOptions::from_model(source, pool, tokenizer)
+    .with_kv_format(KvFormat::for_this_cpu());
+```
+
+该方法解析一次并返回具体的 `F16` 或 `F32`；默认值仍是 `F32`，显式指定值不会被改写。
+判据是实际 F16 KV 转换与点积路径是否有硬件加速，而不是“CPU 是否含任何 FP16 指令”：
+aarch64 区分基线 F16↔F32 转换、FEAT_FP16 / ASIMDHP 与 FHM 点积；x86_64 区分 F16C
+转换、VEX 编码所需的 AVX，以及 AVX2+FMA 点积；其他架构保守返回 `F32`。结果在进程内
+缓存，推理热路径仍只匹配具体的 `F16` / `F32`。
+
 ### KvLifecycle
 
 ```rust

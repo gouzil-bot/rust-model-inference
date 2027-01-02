@@ -6,6 +6,63 @@ pub use crate::models::diffusion::dreamx::{
 };
 pub use crate::models::dots::XVectorMode;
 
+impl KvFormat {
+    /// Resolve the KV cache format that matches this CPU's accelerated F16 path.
+    ///
+    /// The return value is always a concrete [`KvFormat::F32`] or
+    /// [`KvFormat::F16`]; this constructor deliberately does not add an `Auto`
+    /// enum variant, so existing exhaustive matches keep compiling. Pass the
+    /// result to [`RuntimeOptions::with_kv_format`][runtime]:
+    ///
+    /// ```
+    /// use std::sync::Arc;
+    /// use rust_model_inference::app::text::RuntimeOptions;
+    /// use rust_model_inference::{BPETokenizer, ComputePool, KvFormat, TensorSource};
+    ///
+    /// fn options_for_this_cpu(
+    ///     source: Arc<dyn TensorSource>,
+    ///     pool: Arc<ComputePool>,
+    ///     tokenizer: Arc<BPETokenizer>,
+    /// ) -> RuntimeOptions {
+    ///     RuntimeOptions::from_model(source, pool, tokenizer)
+    ///         .with_kv_format(KvFormat::for_this_cpu())
+    /// }
+    ///
+    /// assert!(matches!(
+    ///     KvFormat::for_this_cpu(),
+    ///     KvFormat::F32 | KvFormat::F16
+    /// ));
+    /// let bytes_per_element = match KvFormat::for_this_cpu() {
+    ///     KvFormat::F32 => 4,
+    ///     KvFormat::F16 => 2,
+    /// };
+    /// assert!(matches!(bytes_per_element, 2 | 4));
+    /// # let _ = options_for_this_cpu;
+    /// ```
+    ///
+    /// Selection describes the actual KV path rather than every use of half
+    /// precision in the crate:
+    ///
+    /// * little-endian aarch64 picks F16 when FEAT_FP16 is present and the
+    ///   compiled F16 dot path is accelerated (FEAT_ASIMDFHM for the default
+    ///   `fmlal` path, or FEAT_ASIMDHP for the `ggml-f16-dot-parity` build).
+    ///   NEON and the F16-to-F32 conversion itself are AArch64 baseline and
+    ///   are not the deciding gate.
+    /// * x86_64 picks F16 only with F16C, AVX (for the VEX-encoded conversion)
+    ///   and AVX2 + FMA (for the F16 dot).
+    /// * all other targets, including big-endian aarch64, stay on F32.
+    ///
+    /// The answer is cached for the process, and this constructor is intended
+    /// to be called while building options, not inside a token or layer loop.
+    /// The crate defaults remain F32, and explicit F16/F32 values passed to
+    /// [`RuntimeOptions::with_kv_format`][runtime] are never rewritten.
+    ///
+    /// [runtime]: crate::app::text::RuntimeOptions::with_kv_format
+    pub fn for_this_cpu() -> Self {
+        crate::ops::capability::kv_format_for_this_cpu()
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum EmbeddingOutput {
     #[default]

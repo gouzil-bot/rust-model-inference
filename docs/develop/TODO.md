@@ -980,20 +980,6 @@ LFM2 / LFM2.5 / Spark / Nemotron-H / Hunyuan / LFM2-MoE），每个 scorer 实�
       快照」），所以「这一版对应哪个 commit」得靠文档记下来，而不是靠 tag。
       （crates.io 上 **0.1.1 这个版本号一旦用过就废了**——yank 也不行——所以后面再有
       修复只能发 0.1.2，不要指望重发同一个版本号。）
-- [ ] **`KvFormat::Auto`：让 crate 自己按 CPU 能力选 KV 精度** ——
-      #548 的第 5 条建议（可选）。现在 `KvFormat` 只有 `F32`（默认）与 `F16`
-      （`src/core/scratchpad.rs`），**下游要选对精度得自己判断这台机器有没有半精度**
-      ⇒ ⇒ 而这个坑正是「忘了判断」造成的：有人把 `with_kv_format(KvFormat::F16)` 写死，
-      就撞上 aarch64 上的 SIGILL（那条路已经修好，见 COMPLETED_NOTES §4.122）。
-      修完运行期探测后，`rust_model_inference::cpu_has_fp16()` 已经是现成的答案，
-      但**crate 自己决定更彻底**：下游不可能忘记判断。
-      **代价**：`KvFormat` 到处用（`KvCache` / `KvCacheF16` / `KvCacheF32` 与各模型的分发），
-      给它加变体 `Auto` 是**公开 API 的破坏性改动**（下游的穷举 `match` 会编译不过）
-      ⇒ ⇒ 更稳的形态是**不动现有变体**，另加一个解析函数（如
-      `KvFormat::for_this_cpu()`，或 `KvFormat::Auto` 只在构造 `RuntimeOptions` 时解析成
-      `F32`/`F16` 存起来）。
-      **要做什么**：定 API 形态 ⇒ 解析一次、后续仍是具体格式 ⇒ 补「无 FP16 的机器上选
-      F32」的单测（可用注入的探测结果写，不依赖真机）⇒ 文档写清判据与默认值。
 - [ ] **没有 dotprod 的 ARM CPU 上，Q8_0 比 Q4_K_M 快** ——
       #548 的补充观察（Kirin 970 实测，同机器、同线程数、同 prompt、Qwen3-0.6B）：
       Q4_K_M **1.35 t/s**、**Q8_0 4.3 t/s**、Q4_0 1.9–2.5 t/s ⇒ ⇒ **位宽只影响带宽**

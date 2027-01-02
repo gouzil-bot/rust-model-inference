@@ -8496,3 +8496,60 @@ AVX-512 内建函数何时稳定）。只看自己的代码会漏掉依赖，只
 
 **关联**：`Cargo.toml`（`rust-version = "1.89"` 与它的注释）、`.github/workflows/ci.yml`
 （`MSRV build` 一档）、§4.122（#550）、§4.123（#551）、#552（0.1.1 的版本号）。
+
+### 4.125 `KvFormat::for_this_cpu()`：不破坏枚举 API，按实际 F16 KV 路径选精度
+
+#548 的第 5 条建议是让 crate 自己决定 KV 精度。直接给 `KvFormat` 加 `Auto` 变体会
+破坏下游的穷举 `match`，所以这次**不加变体**：保留 `F32`（默认）与 `F16`，新增
+`KvFormat::for_this_cpu()`，在构造 `RuntimeOptions` 时解析一次，返回的仍是具体变体。
+方法实现在 `app/cli/types.rs`（`app → ops` 是允许方向），硬件事实由
+`ops::capability` 提供，`core::scratchpad` 不反向依赖 `ops`；`KvFormat` 同时从 crate
+根与 `app::cli` 公开。显式传入的 `F32` / `F16` 不会被改写，各模型原有的 KV 限制也
+保持原样。
+
+**判据不是单个 `cpu_has_fp16()` 布尔值**，而是编译产物实际使用的 F16 KV 转换与点积
+路径：
+
+| 架构 | 自动选 `F16` 的条件 | 说明 |
+|---|---|---|
+| little-endian aarch64 | AArch64 NEON 基线 + FEAT_FP16，并且当前构建的 F16 点积有硬件加速 | 默认 `fmlal` 路径要 FEAT_ASIMDFHM；`ggml-f16-dot-parity` 的 `fmla .8h` 路径要 FEAT_ASIMDHP。F16↔F32 转换属于 AArch64 基线，**不是**这里的决定门；大端 aarch64 的汇编路径不启用，保守选 F32 |
+| x86_64 | F16C + AVX + AVX2 + FMA | F16C 是转换能力；VEX 编码还要求 AVX，F16 点积要求 AVX2+FMA。只有 F16C 而没有 AVX2/FMA 时保守选 F32 |
+| 其他架构 | 从不自动选 F16 | 返回 F32 |
+
+结果用 `OnceLock` 缓存在进程内；调用方只在构造选项时调用一次，逐 token / 逐层循环
+仍只匹配具体的 `F32` / `F16`。单测把 `KvFormatCapabilities` 直接注入选择函数，
+覆盖 ARM 有/无 FEAT_FP16、FHM 与 parity 的 ASIMDHP、x86 的 F16C/AVX/AVX2+FMA
+组合、无硬件能力与未知架构；doctest 从 crate 根公开路径编译并运行示例。
+
+**真实模型检查**（Apple M4 / macOS，Qwen3-0.6B Q8_0，4 线程）：
+
+- `KvFormat::for_this_cpu()` 在本机选 `F16`；
+- `tests/kv_format_cpu_selection.rs` 让自动解析结果与显式 `F16` 分别构建
+  `RuntimeOptions`，对同一 prompt 比较 `TextRuntime::logits` 与贪心生成：
+  **logits max_abs = 0，token IDs 与文本完全一致**；
+- Qwen3-0.6B 的 KV 为 28 层 × 8 KV heads × 128 dim × K/V 两份。2048 容量下
+  F32 分配 **448 MiB**，F16 **224 MiB**，恰好减半。1512-token prefill 时实测
+  进程最大 RSS：F16 **945,766,400 B**、F32 **1,154,596,864 B**，差
+  **208,830,464 B（约 199 MiB）**，与被触达的容量差一致（零页按需驻留，不能把
+  理论分配差直接当成 RSS 差）；
+- 同一 1512-token prefill：F16 **18.281 s**、F32 **25.584 s**（单次样本，F16
+  约快 28.6%）；短 prompt、64 token、3 轮交替的生成中位数则是 F16 **100.2 t/s**、
+  F32 **99.0 t/s**，end-to-end **97.1 vs 96.1 tok/s**，短生成差异属于噪声级，
+  而短 prompt 处理反而是 F32 略快（**251.7 vs 236.2 t/s**）。⇒ 自动选型解决的是
+  “有没有可用的向量 F16 KV 路径”与默认保守性，**不承诺所有上下文长度都更快**；
+  性能结论只适用于这组 M4、Qwen3-0.6B Q8_0、4 线程参数，其他模型/长度/架构须重测。
+
+**回归**：改动前 `cargo test --locked --lib` 是 2792 passed / 4 failed / 248 ignored，
+改动后 2799 passed / 4 failed / 248 ignored，失败的仍是同一组既有位级用例
+（`exp_exact`、`tanh_exact`、`matmul` 的 F32 ggml 顺序、`rope` 的 sincos bits）。
+定向能力矩阵、公开 API doctest、`todo_audit`、`default_audit` 与
+`simd_guard_audit` 全绿；`cargo doc --no-deps` 与 `cargo check --all-targets` 通过，
+`x86_64-apple-darwin` 的库检查也通过。`s390x-unknown-linux-gnu` 交叉检查停在
+依赖 `ring` 找不到 `s390x-linux-gnu-gcc`，未进入本 crate；未知架构的选择逻辑由注入式
+单测覆盖。
+
+**关联**：`src/ops/capability.rs`（注入式能力矩阵与一次性解析）、
+`src/app/cli/types.rs`（公开构造器与 doctest）、`src/lib.rs`（crate 根 re-export）、
+`src/app/text/runtime.rs`（显式格式保持测试）、`tests/kv_format_cpu_selection.rs`
+（真实模型对照）、`README.md` 与 `docs/develop/KV_CACHE_DESIGN.md`（判据、默认值与
+适用范围）。

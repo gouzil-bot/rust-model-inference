@@ -3268,6 +3268,22 @@ mod tests {
         );
     }
 
+    #[test]
+    fn with_kv_format_preserves_explicit_values() {
+        for format in [
+            crate::app::cli::KvFormat::F32,
+            crate::app::cli::KvFormat::F16,
+        ] {
+            let options = RuntimeOptions::from_model(
+                Arc::new(StubSource),
+                Arc::new(crate::core::thread_pool::ComputePool::new(1)),
+                Arc::new(stub_tokenizer()),
+            )
+            .with_kv_format(format);
+            assert_eq!(options.kv_format, format);
+        }
+    }
+
     struct StubSource;
     impl crate::core::tensor::TensorSource for StubSource {
         fn metadata(&self, _key: &str) -> Option<&crate::core::tensor::MetaValue> {

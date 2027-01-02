@@ -557,6 +557,12 @@ pub fn has_avx2_fma() -> bool {
     if scalar_mode() {
         return false;
     }
+    has_avx2_fma_hardware()
+}
+
+#[cfg(target_arch = "x86_64")]
+#[inline(always)]
+pub(crate) fn has_avx2_fma_hardware() -> bool {
     if !INIT_DONE.load(Ordering::Relaxed) {
         init_cpu_features();
     }
@@ -566,6 +572,12 @@ pub fn has_avx2_fma() -> bool {
 #[cfg(not(target_arch = "x86_64"))]
 #[inline(always)]
 pub const fn has_avx2_fma() -> bool {
+    false
+}
+
+#[cfg(not(target_arch = "x86_64"))]
+#[inline(always)]
+pub(crate) const fn has_avx2_fma_hardware() -> bool {
     false
 }
 
@@ -1139,6 +1151,15 @@ unsafe fn f32_slice_to_f16_avx2(src: &[f32], dst: &mut [u16]) {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(target_arch = "x86_64")]
+    #[test]
+    fn hardware_capability_ignores_the_scalar_dispatch_scope() {
+        let hardware = super::has_avx2_fma_hardware();
+        let _scope = super::ScalarDispatchScope::new(true);
+        assert_eq!(super::has_avx2_fma_hardware(), hardware);
+        assert!(!super::has_avx2_fma());
+    }
+
     #[test]
     fn all_finite_checks_every_lane_and_the_tail() {
         let mut values = [f32::MAX; 17];

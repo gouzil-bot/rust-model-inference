@@ -2,6 +2,9 @@
 ///
 /// - `F32`：单精度，更精确（默认）
 /// - `F16`：半精度，节省内存
+///
+/// 需要按本机实际 F16 KV 路径自动选型时，在构造选项阶段调用
+/// [`KvFormat::for_this_cpu`]；它仍返回这里的具体变体，不会增加 `Auto` 变体。
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum KvFormat {
     #[default]
